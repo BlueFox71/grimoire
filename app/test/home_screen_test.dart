@@ -67,9 +67,10 @@ void main() {
 
   testWidgets('floating navigation switches between pile, reading and read', (tester) async {
     await tester.pumpWidget(app(await controllerWith(books)));
-    for (final label in ['Pile', 'En cours', 'Lus', 'Synchro']) {
+    for (final label in ['Pile', 'En cours', 'Lus']) {
       expect(find.descendant(of: find.byKey(const Key('nav')), matching: find.text(label)), findsOneWidget);
     }
+    expect(find.text('Synchro'), findsNothing);
     await tester.tap(find.descendant(of: find.byKey(const Key('nav')), matching: find.text('En cours')));
     await tester.pump();
     expect(find.text('0 livre'), findsOneWidget);

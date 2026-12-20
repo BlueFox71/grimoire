@@ -11,7 +11,6 @@ import 'book_screen.dart';
 import 'cover.dart';
 import 'pinned_tags.dart';
 import 'settings_screen.dart';
-import 'sync_screen.dart';
 import 'tag_picker.dart';
 import 'theme.dart';
 
@@ -211,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.all(32),
                       child: Text(
                         lib.visible.isEmpty
-                            ? 'Ta bibliothèque est vide. Sur le PC, importe ton export Booknode depuis les réglages ; sur le téléphone, lance une synchro.'
+                            ? 'Ta bibliothèque est vide. Sur le PC, importe ton export Booknode depuis les réglages ; sur le téléphone, elle arrivera toute seule depuis le cloud.'
                             : 'Aucun livre ne correspond à ces filtres.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: gc.muted),
@@ -243,7 +242,6 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: _FloatingNav(
         status: _filter.status,
         onStatus: (s) => setState(() => _filter.status = s),
-        onSync: () => _open(const SyncScreen()),
       ),
     );
   }
@@ -343,8 +341,7 @@ class _Badge extends StatelessWidget {
 class _FloatingNav extends StatelessWidget {
   final StatusFilter status;
   final ValueChanged<StatusFilter> onStatus;
-  final VoidCallback onSync;
-  const _FloatingNav({required this.status, required this.onStatus, required this.onSync});
+  const _FloatingNav({required this.status, required this.onStatus});
 
   @override
   Widget build(BuildContext context) {
@@ -406,7 +403,6 @@ class _FloatingNav extends StatelessWidget {
                       () => onStatus(StatusFilter.reading),
                     ),
                     item(Icons.star, 'Lus', status == StatusFilter.read, () => onStatus(StatusFilter.read)),
-                    item(Icons.sync, 'Synchro', false, onSync),
                   ],
                 ),
               ),

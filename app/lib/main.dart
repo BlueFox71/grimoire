@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
+import 'config.dart';
+import 'core/cloud_api.dart';
+import 'core/cloud_sync.dart';
 import 'core/library_controller.dart';
 import 'core/library_store.dart';
 import 'ui/home_screen.dart';
@@ -21,6 +24,11 @@ Future<void> main() async {
   final theme = ThemeController();
   final pins = PinnedTags();
   await Future.wait([library.load(), theme.load(), pins.load()]);
+  // Synchro cloud invisible, seulement si l'appli a été construite avec secrets.json.
+  final cloud = grimoireKey.isEmpty || grimoireUrl.isEmpty
+      ? null
+      : CloudSync(library, CloudApi(grimoireUrl, grimoireKey), File('${dir.path}${Platform.pathSeparator}cloud_state.json'));
+  library.onUserChange = cloud?.markChanged;
   runApp(
     MultiProvider(
       providers: [
@@ -28,13 +36,14 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: theme),
         ChangeNotifierProvider.value(value: pins),
       ],
-      child: const GrimoireApp(),
+      child: GrimoireApp(cloud: cloud),
     ),
   );
 }
 
 class GrimoireApp extends StatefulWidget {
-  const GrimoireApp({super.key});
+  final CloudSync? cloud;
+  const GrimoireApp({super.key, this.cloud});
 
   @override
   State<GrimoireApp> createState() => _GrimoireAppState();
@@ -43,22 +52,38 @@ class GrimoireApp extends StatefulWidget {
 class _GrimoireAppState extends State<GrimoireApp> {
   // Enregistre tout de suite quand l'appli passe en arrière-plan ou se ferme
   // (sinon une modification de moins de 500 ms pourrait être perdue).
+  // Au retour au premier plan, on va chercher ce qui a changé sur l'autre appareil.
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
     onHide: _flush,
     onPause: _flush,
     onDetach: _flush,
+    onShow: _pull,
+    onResume: _pull,
     onExitRequested: () async {
-      await _flush();
+      await _flush().timeout(const Duration(seconds: 3), onTimeout: () {});
       return AppExitResponse.exit;
     },
   );
 
-  Future<void> _flush() => context.read<LibraryController>().flush();
+  DateTime _lastPull = DateTime.now();
+
+  void _pull() {
+    // onShow et onResume arrivent ensemble : une seule récupération.
+    if (DateTime.now().difference(_lastPull) < const Duration(seconds: 2)) return;
+    _lastPull = DateTime.now();
+    widget.cloud?.pull();
+  }
+
+  Future<void> _flush() async {
+    await context.read<LibraryController>().flush();
+    await widget.cloud?.flush();
+  }
 
   @override
   void initState() {
     super.initState();
     _lifecycle;
+    widget.cloud?.pull();
   }
 
   @override
