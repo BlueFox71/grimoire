@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import '../core/model.dart';
 import 'theme.dart';
 
+/// En-têtes à joindre pour charger une couverture (la clé du cloud pour les couvertures choisies par Jules).
+Map<String, String> Function(String url) coverHeaders = (_) => const {};
+
 /// Couverture du livre ; sans image (ou si elle ne se charge pas) : aplat coloré + titre.
 class Cover extends StatelessWidget {
   final Book book;
@@ -15,7 +18,7 @@ class Cover extends StatelessWidget {
   Widget build(BuildContext context) {
     final height = width * 1.5;
     final placeholder = _Placeholder(book: book, width: width, height: height);
-    final url = book.coverUrl;
+    final url = book.displayCoverUrl;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius ?? width / 12),
       child: SizedBox(
@@ -25,6 +28,7 @@ class Cover extends StatelessWidget {
             ? placeholder
             : CachedNetworkImage(
                 imageUrl: url,
+                httpHeaders: coverHeaders(url),
                 fit: BoxFit.cover,
                 placeholder: (_, _) => placeholder,
                 errorWidget: (_, _, _) => placeholder,

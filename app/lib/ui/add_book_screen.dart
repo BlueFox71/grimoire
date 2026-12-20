@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/google_books.dart';
 import '../core/library_controller.dart';
 import '../core/model.dart';
+import 'book_form.dart';
 import 'book_screen.dart';
 import 'cover.dart';
 import 'theme.dart';
@@ -53,12 +54,18 @@ class _AddBookScreenState extends State<AddBookScreen> {
   }
 
   Future<void> _manual() async {
-    final c = await showModalBottomSheet<BookCandidate>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const _ManualSheet(),
-    );
-    if (c != null && mounted) _add(candidateToBook(c, DateTime.now().toUtc()));
+    final d = await Navigator.push<BookDraft>(context, MaterialPageRoute(builder: (_) => const BookFormScreen()));
+    if (d == null || !mounted) return;
+    final now = DateTime.now().toUtc();
+    final b = candidateToBook(BookCandidate(title: d.title, authors: d.authors, summary: d.summary, series: d.series), now)
+      ..volume = d.volume;
+    if (d.customCoverUrl != null) {
+      b
+        ..customCoverUrl = d.customCoverUrl
+        ..updatedAt['cover'] = now
+        ..userEditedAt['cover'] = now;
+    }
+    _add(b);
   }
 
   @override
@@ -122,48 +129,4 @@ class _AddBookScreenState extends State<AddBookScreen> {
       ),
     );
   }
-}
-
-class _ManualSheet extends StatefulWidget {
-  const _ManualSheet();
-
-  @override
-  State<_ManualSheet> createState() => _ManualSheetState();
-}
-
-class _ManualSheetState extends State<_ManualSheet> {
-  final _title = TextEditingController();
-  final _author = TextEditingController();
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _author.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final t = _title.text.trim();
-    if (t.isEmpty) return;
-    final a = _author.text.trim();
-    Navigator.pop(context, BookCandidate(title: t, authors: a.isEmpty ? [] : [a]));
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Nouveau livre', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            TextField(key: const Key('manual-title'), controller: _title, autofocus: true, decoration: const InputDecoration(hintText: 'Titre')),
-            const SizedBox(height: 8),
-            TextField(key: const Key('manual-author'), controller: _author, decoration: const InputDecoration(hintText: 'Auteur ou autrice')),
-            const SizedBox(height: 12),
-            Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: _submit, child: const Text('Créer la fiche'))),
-          ],
-        ),
-      );
 }

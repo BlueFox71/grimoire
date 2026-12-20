@@ -10,6 +10,8 @@ import 'core/cloud_api.dart';
 import 'core/cloud_sync.dart';
 import 'core/library_controller.dart';
 import 'core/library_store.dart';
+import 'ui/cover.dart';
+import 'ui/cover_picker.dart';
 import 'ui/home_screen.dart';
 import 'ui/pinned_tags.dart';
 import 'ui/theme.dart';
@@ -25,9 +27,9 @@ Future<void> main() async {
   final pins = PinnedTags();
   await Future.wait([library.load(), theme.load(), pins.load()]);
   // Synchro cloud invisible, seulement si l'appli a été construite avec secrets.json.
-  final cloud = grimoireKey.isEmpty || grimoireUrl.isEmpty
-      ? null
-      : CloudSync(library, CloudApi(grimoireUrl, grimoireKey), File('${dir.path}${Platform.pathSeparator}cloud_state.json'));
+  final api = grimoireKey.isEmpty || grimoireUrl.isEmpty ? null : CloudApi(grimoireUrl, grimoireKey);
+  final cloud = api == null ? null : CloudSync(library, api, File('${dir.path}${Platform.pathSeparator}cloud_state.json'));
+  if (api != null) coverHeaders = api.headersFor;
   library.onUserChange = cloud?.markChanged;
   runApp(
     MultiProvider(
@@ -35,6 +37,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: library),
         ChangeNotifierProvider.value(value: theme),
         ChangeNotifierProvider.value(value: pins),
+        Provider.value(value: CoverSource.platform(api)),
       ],
       child: GrimoireApp(cloud: cloud),
     ),

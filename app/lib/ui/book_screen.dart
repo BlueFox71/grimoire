@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../core/library_controller.dart';
 import '../core/model.dart';
 import '../core/tags.dart';
+import 'book_form.dart';
 import 'cover.dart';
+import 'cover_picker.dart';
 import 'theme.dart';
 
 class BookScreen extends StatefulWidget {
@@ -60,6 +62,29 @@ class _BookScreenState extends State<BookScreen> {
     if (_library.book(widget.bookId) == null || text == _savedComment) return;
     _savedComment = text;
     _library.edit(widget.bookId, 'comment', (b) => b.comment = text);
+  }
+
+  Future<void> _changeCover(Book b) async {
+    final choice = await chooseCover(context, hasCustom: b.customCoverUrl != null, hasOriginal: b.coverUrl != null);
+    if (choice == null || !mounted) return;
+    _library.edit(widget.bookId, 'cover', (b) => b.customCoverUrl = choice.url);
+  }
+
+  /// Livres ajoutés à la main : titre, auteurs, série, tome, résumé et couverture se corrigent ici.
+  Future<void> _editBook(Book b) async {
+    final d = await Navigator.push<BookDraft>(context, MaterialPageRoute(builder: (_) => BookFormScreen(initial: b)));
+    if (d == null || !mounted) return;
+    _library.edit(widget.bookId, 'booknode', (b) {
+      b
+        ..title = d.title
+        ..authors = [...d.authors]
+        ..series = d.series
+        ..volume = d.volume
+        ..summary = d.summary;
+    });
+    if (d.customCoverUrl != b.customCoverUrl) {
+      _library.edit(widget.bookId, 'cover', (b) => b.customCoverUrl = d.customCoverUrl);
+    }
   }
 
   void _setStatus(ReadStatus s) {
@@ -151,7 +176,12 @@ class _BookScreenState extends State<BookScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        actions: [
+          if (b.id.startsWith('local:'))
+            IconButton(tooltip: 'Modifier', icon: const Icon(Icons.edit_outlined), onPressed: () => _editBook(b)),
+        ],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -161,7 +191,11 @@ class _BookScreenState extends State<BookScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Cover(b, width: 110),
+                  GestureDetector(
+                    key: const Key('book-cover'),
+                    onTap: () => _changeCover(b),
+                    child: Cover(b, width: 110),
+                  ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(

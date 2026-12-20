@@ -132,3 +132,27 @@ test("PUT de plus de 16 Mo → 413", async () => {
     413,
   );
 });
+
+const coverReq = (method, path, { key = KEY, body } = {}) =>
+  new Request(`https://g.example${path}`, { method, headers: key ? { "X-Grimoire-Key": key } : {}, body });
+
+test("couverture : PUT puis GET rend la même image, en cache long", async () => {
+  const env = { APP_KEY: KEY, BUCKET: fakeBucket() };
+  const path = "/covers/c-0123456789ab.jpg";
+  assert.equal((await worker.fetch(coverReq("PUT", path, { body: bytes("JPEG") }), env)).status, 200);
+  const res = await worker.fetch(coverReq("GET", path), env);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Content-Type"), "image/jpeg");
+  assert.match(res.headers.get("Cache-Control"), /immutable/);
+  assert.deepEqual(new Uint8Array(await res.arrayBuffer()), bytes("JPEG"));
+});
+
+test("couverture : clé requise, nom contrôlé, 2 Mo max, absente → 404", async () => {
+  const env = { APP_KEY: KEY, BUCKET: fakeBucket() };
+  assert.equal((await worker.fetch(coverReq("GET", "/covers/c-0123456789ab.jpg", { key: null }), env)).status, 401);
+  assert.equal((await worker.fetch(coverReq("PUT", "/covers/../library.json.gz", { body: bytes("x") }), env)).status, 404);
+  assert.equal((await worker.fetch(coverReq("PUT", "/covers/c-xyz.jpg", { body: bytes("x") }), env)).status, 404);
+  const big = new Uint8Array(2 * 1024 * 1024 + 1);
+  assert.equal((await worker.fetch(coverReq("PUT", "/covers/c-0123456789ab.jpg", { body: big }), env)).status, 413);
+  assert.equal((await worker.fetch(coverReq("GET", "/covers/c-ffffffffffff.jpg"), env)).status, 404);
+});

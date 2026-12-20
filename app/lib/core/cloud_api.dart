@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
@@ -20,13 +21,15 @@ class CloudUnavailable implements Exception {}
 
 /// Accès au Worker `grimoire` : une seule bibliothèque, compressée en gzip.
 class CloudApi {
+  final String _base;
   final Uri _library;
   final String _key;
   final http.Client _client;
   static const _timeout = Duration(seconds: 30);
 
   CloudApi(String baseUrl, this._key, {http.Client? client})
-      : _library = Uri.parse('${baseUrl.replaceAll(RegExp(r'/+$'), '')}/library'),
+      : _base = baseUrl.replaceAll(RegExp(r'/+$'), ''),
+        _library = Uri.parse('${baseUrl.replaceAll(RegExp(r'/+$'), '')}/library'),
         _client = client ?? http.Client();
 
   Future<http.Response> _send(Future<http.Response> Function() call) async {
@@ -70,5 +73,22 @@ class CloudApi {
     } catch (_) {
       throw CloudUnavailable();
     }
+  }
+
+  /// En-têtes pour afficher une image : la clé seulement pour les couvertures de notre cloud.
+  Map<String, String> headersFor(String url) => url.startsWith('$_base/') ? {'X-Grimoire-Key': _key} : const {};
+
+  /// Envoie une couverture (JPEG) sous un nom neuf et renvoie son adresse.
+  Future<String> uploadCover(List<int> jpeg) async {
+    final r = Random.secure();
+    final name = 'c-${List.generate(6, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}.jpg';
+    final url = '$_base/covers/$name';
+    final res = await _send(() => _client.put(
+          Uri.parse(url),
+          headers: {'X-Grimoire-Key': _key, 'Content-Type': 'image/jpeg'},
+          body: jpeg,
+        ));
+    if (res.statusCode != 200) throw CloudUnavailable();
+    return url;
   }
 }

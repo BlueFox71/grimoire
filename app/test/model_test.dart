@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grimoire/core/model.dart';
 
+import 'test_helpers.dart';
+
 Book roundTrip(Book b) => Book.fromJson(jsonDecode(jsonEncode(b.toJson())) as Map<String, dynamic>);
 
 void main() {
@@ -59,6 +61,15 @@ void main() {
     expect(r.deleted, false);
     expect(r.updatedAt, {'rating': t});
     expect(r.userEditedAt, {'rating': t});
+  });
+
+  test('custom cover round-trips and wins over the original for display', () {
+    final b = book('c')..coverUrl = 'https://a/orig.jpg';
+    expect(b.displayCoverUrl, 'https://a/orig.jpg');
+    b.customCoverUrl = 'https://a/mine.jpg';
+    final back = Book.fromJson(b.toJson());
+    expect(back.customCoverUrl, 'https://a/mine.jpg');
+    expect(back.displayCoverUrl, 'https://a/mine.jpg');
   });
 
   test('library visible excludes deleted', () {

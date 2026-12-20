@@ -68,4 +68,25 @@ void main() {
     final broken = CloudApi('https://g.example', 'k', client: MockClient((_) async => http.Response('', 500)));
     await expectLater(broken.upload(Library()), throwsA(isA<CloudUnavailable>()));
   });
+
+  test('uploadCover sends jpeg under a fresh covers/ name and returns its address', () async {
+    late http.Request seen;
+    final api = CloudApi('https://g.example/', 'k', client: MockClient((r) async {
+      seen = r;
+      return http.Response('', 200);
+    }));
+    final url = await api.uploadCover([1, 2, 3]);
+    expect(seen.method, 'PUT');
+    expect(seen.headers['X-Grimoire-Key'], 'k');
+    expect(seen.bodyBytes, [1, 2, 3]);
+    expect(url, matches(RegExp(r'^https://g\.example/covers/c-[0-9a-f]{12}\.jpg$')));
+    expect(seen.url.toString(), url);
+    expect(api.headersFor(url), {'X-Grimoire-Key': 'k'});
+    expect(api.headersFor('https://books.google.com/x.jpg'), isEmpty);
+  });
+
+  test('uploadCover offline throws CloudUnavailable', () async {
+    final api = CloudApi('https://g.example', 'k', client: MockClient((_) async => throw const SocketException('x')));
+    await expectLater(api.uploadCover([1]), throwsA(isA<CloudUnavailable>()));
+  });
 }

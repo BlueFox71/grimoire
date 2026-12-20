@@ -1,11 +1,15 @@
 // Grimoire — synchro de la bibliothèque par le cloud.
-// Un seul objet, library.json.gz (gzip opaque, jamais lu ici), protégé par l'en-tête X-Grimoire-Key.
+// La bibliothèque, library.json.gz (gzip opaque, jamais lu ici), et les couvertures choisies (covers/),
+// protégées par l'en-tête X-Grimoire-Key.
 // Écriture conditionnelle (If-Match / If-None-Match: *) pour qu'un appareil n'écrase jamais
 // une version qu'il n'a pas vue ; l'état de début de journée est gardé dans backups/, 30 jours.
 
 const LIBRARY = "library.json.gz";
 const MAX_BYTES = 16 * 1024 * 1024;
 const KEEP_DAYS = 30;
+// Couvertures choisies par Jules : nom aléatoire jamais réutilisé, donc mises en cache sans fin.
+const COVER = /^\/covers\/(c-[0-9a-f]{12}\.jpg)$/;
+const MAX_COVER = 2 * 1024 * 1024;
 
 const HEADERS = { "Cache-Control": "no-store" };
 const fail = (status, msg) => new Response(msg, { status, headers: HEADERS });
@@ -70,10 +74,31 @@ async function put(request, env) {
   });
 }
 
+async function cover(request, env, name) {
+  const key = `covers/${name}`;
+  if (request.method === "GET") {
+    const obj = await env.BUCKET.get(key);
+    if (!obj) return fail(404, "Couverture absente");
+    return new Response(await obj.arrayBuffer(), {
+      headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable" },
+    });
+  }
+  if (request.method === "PUT") {
+    if (Number(request.headers.get("Content-Length") ?? 0) > MAX_COVER) return fail(413, "Image trop grosse");
+    const body = await request.arrayBuffer();
+    if (body.byteLength > MAX_COVER) return fail(413, "Image trop grosse");
+    await env.BUCKET.put(key, body, { httpMetadata: { contentType: "image/jpeg" } });
+    return new Response(null, { status: 200, headers: HEADERS });
+  }
+  return fail(405, "Méthode non permise");
+}
+
 export default {
   async fetch(request, env) {
     if (!sameKey(request.headers.get("X-Grimoire-Key"), env.APP_KEY)) return fail(401, "Clé invalide");
     const path = new URL(request.url).pathname;
+    const c = COVER.exec(path);
+    if (c) return cover(request, env, c[1]);
     if (path !== "/library") return fail(404, "Introuvable");
     if (request.method === "GET") return get(request, env);
     if (request.method === "PUT") return put(request, env);

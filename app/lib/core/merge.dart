@@ -20,6 +20,7 @@ const _groupKeys = <String, List<String>>{
     'booknodeId', 'url', 'title', 'authors', 'type', 'series', 'volume', 'summary', 'coverUrl', 'tags',
     'lastBooknodeList',
   ],
+  'cover': ['customCoverUrl'],
 };
 
 Map<String, DateTime> _maxMap(Map<String, DateTime> x, Map<String, DateTime> y) {

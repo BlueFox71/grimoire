@@ -45,6 +45,21 @@ void main() {
     expect(mergeLibraries(a, b).merged.books['x']!.rating, 4);
   });
 
+  test('custom cover is its own group: newest wins, booknode cover untouched', () {
+    final pc = book('x')
+      ..coverUrl = 'https://booknode/x.jpg'
+      ..customCoverUrl = 'https://cloud/covers/old.jpg'
+      ..updatedAt['cover'] = DateTime.utc(2026, 1, 1);
+    final phone = book('x')
+      ..coverUrl = 'https://booknode/x.jpg'
+      ..customCoverUrl = 'https://cloud/covers/new.jpg'
+      ..updatedAt['cover'] = DateTime.utc(2026, 2, 1);
+    final m = mergeLibraries(Library()..books['x'] = pc, Library()..books['x'] = phone).merged.books['x']!;
+    expect(m.customCoverUrl, 'https://cloud/covers/new.jpg');
+    expect(m.coverUrl, 'https://booknode/x.jpg');
+    expect(m.displayCoverUrl, 'https://cloud/covers/new.jpg');
+  });
+
   test('tie goes to PC side', () {
     final (a, b) = pair();
     a.books['x']!

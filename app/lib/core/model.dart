@@ -10,7 +10,8 @@ enum TagKind { theme, trope }
 /// - rating, comment, deleted
 /// - tags : manualAdded + manualRemoved (retouches de Jules)
 /// - booknode : titre, auteurs, type, série, tome, résumé, couverture, tags, url, lastBooknodeList
-const fieldGroups = ['status', 'rating', 'comment', 'tags', 'deleted', 'booknode'];
+/// - cover : couverture choisie par Jules (prime sur celle de Booknode ou de la recherche)
+const fieldGroups = ['status', 'rating', 'comment', 'tags', 'deleted', 'booknode', 'cover'];
 
 class Tag {
   final String name;
@@ -59,6 +60,12 @@ class Book {
   num? volume;
   String? summary;
   String? coverUrl;
+
+  /// Couverture choisie par Jules (image envoyée au cloud ou adresse collée).
+  String? customCoverUrl;
+
+  /// Couverture à afficher : celle de Jules d'abord.
+  String? get displayCoverUrl => customCoverUrl ?? coverUrl;
   List<Tag> tags = [];
   Set<String> manualAdded = {};
   Set<String> manualRemoved = {};
@@ -89,6 +96,7 @@ class Book {
         'volume': volume,
         'summary': summary,
         'coverUrl': coverUrl,
+        'customCoverUrl': customCoverUrl,
         'tags': [for (final t in tags) t.toJson()],
         'manualAdded': manualAdded.toList(),
         'manualRemoved': manualRemoved.toList(),
@@ -117,6 +125,7 @@ class Book {
         ..volume = j['volume'] as num?
         ..summary = j['summary'] as String?
         ..coverUrl = j['coverUrl'] as String?
+        ..customCoverUrl = j['customCoverUrl'] as String?
         ..tags = [for (final t in (j['tags'] as List? ?? const [])) Tag.fromJson(t as Map<String, dynamic>)]
         ..manualAdded = {for (final s in (j['manualAdded'] as List? ?? const [])) s as String}
         ..manualRemoved = {for (final s in (j['manualRemoved'] as List? ?? const [])) s as String}
