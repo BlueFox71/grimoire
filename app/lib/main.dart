@@ -2,10 +2,13 @@ import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import 'config.dart';
+import 'core/app_update.dart';
 import 'core/cloud_api.dart';
 import 'core/cloud_sync.dart';
 import 'core/library_controller.dart';
@@ -16,6 +19,7 @@ import 'ui/home_screen.dart';
 import 'ui/pinned_tags.dart';
 import 'ui/theme.dart';
 import 'ui/theme_controller.dart';
+import 'ui/update_prompt.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +35,15 @@ Future<void> main() async {
   final cloud = api == null ? null : CloudSync(library, api, File('${dir.path}${Platform.pathSeparator}cloud_state.json'));
   if (api != null) coverHeaders = api.headersFor;
   library.onUserChange = cloud?.markChanged;
+  // Sur le téléphone, l'appli se met à jour elle-même (sous Windows, c'est le Grenier).
+  final update = Platform.isAndroid
+      ? AppUpdateService(
+          client: http.Client(),
+          installedVersion: (await PackageInfo.fromPlatform()).version,
+          cacheDir: await getTemporaryDirectory(),
+          installer: AndroidApkInstaller(),
+        )
+      : null;
   runApp(
     MultiProvider(
       providers: [
@@ -39,14 +52,15 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: pins),
         Provider.value(value: CoverSource.platform(api)),
       ],
-      child: GrimoireApp(cloud: cloud),
+      child: GrimoireApp(cloud: cloud, update: update),
     ),
   );
 }
 
 class GrimoireApp extends StatefulWidget {
   final CloudSync? cloud;
-  const GrimoireApp({super.key, this.cloud});
+  final AppUpdateService? update;
+  const GrimoireApp({super.key, this.cloud, this.update});
 
   @override
   State<GrimoireApp> createState() => _GrimoireAppState();
@@ -102,6 +116,6 @@ class _GrimoireAppState extends State<GrimoireApp> {
         theme: grimoireLight(),
         darkTheme: grimoireDark(),
         themeMode: context.watch<ThemeController>().mode,
-        home: const HomeScreen(),
+        home: widget.update == null ? const HomeScreen() : UpdatePrompt(service: widget.update!, child: const HomeScreen()),
       );
 }
