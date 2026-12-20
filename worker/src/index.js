@@ -1,7 +1,7 @@
 // Grimoire — synchro de la bibliothèque par le cloud.
 // Un seul objet, library.json.gz (gzip opaque, jamais lu ici), protégé par l'en-tête X-Grimoire-Key.
 // Écriture conditionnelle (If-Match / If-None-Match: *) pour qu'un appareil n'écrase jamais
-// une version qu'il n'a pas vue ; une copie par jour dans backups/, gardée 30 jours.
+// une version qu'il n'a pas vue ; l'état de début de journée est gardé dans backups/, 30 jours.
 
 const LIBRARY = "library.json.gz";
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -23,12 +23,22 @@ const bare = (etag) => etag.trim().replace(/^W\//, "").replace(/^"(.*)"$/, "$1")
 
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-async function keepBackup(env, body) {
-  await env.BUCKET.put(`backups/${day(Date.now())}.json.gz`, body);
-  const oldest = day(Date.now() - KEEP_DAYS * 86400000);
-  const listed = await env.BUCKET.list({ prefix: "backups/" });
-  const old = listed.objects.map((o) => o.key).filter((k) => k.slice(8, 18) < oldest);
-  if (old.length) await env.BUCKET.delete(old);
+// Avant le premier envoi du jour, garde l'état d'avant dans backups/<jour>.json.gz (30 jours).
+// Une panne de sauvegarde n'empêche jamais l'envoi.
+async function keepBackup(env) {
+  try {
+    const key = `backups/${day(Date.now())}.json.gz`;
+    if (!(await env.BUCKET.head(key))) {
+      const current = await env.BUCKET.get(LIBRARY);
+      if (current) await env.BUCKET.put(key, await current.arrayBuffer());
+    }
+    const oldest = day(Date.now() - KEEP_DAYS * 86400000);
+    const listed = await env.BUCKET.list({ prefix: "backups/" });
+    const old = listed.objects.map((o) => o.key).filter((k) => k.slice(8, 18) < oldest);
+    if (old.length) await env.BUCKET.delete(old);
+  } catch {
+    // On réessaiera au prochain envoi.
+  }
 }
 
 async function get(request, env) {
@@ -52,9 +62,9 @@ async function put(request, env) {
   if (length > MAX_BYTES) return fail(413, "Trop gros");
   const body = await request.arrayBuffer();
   if (body.byteLength > MAX_BYTES) return fail(413, "Trop gros");
+  await keepBackup(env);
   const written = await env.BUCKET.put(LIBRARY, body, { onlyIf });
   if (!written) return fail(412, "Version périmée");
-  await keepBackup(env, body);
   return new Response(JSON.stringify({ etag: written.httpEtag }), {
     headers: { ...HEADERS, "Content-Type": "application/json" },
   });

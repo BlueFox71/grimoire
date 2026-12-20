@@ -19,6 +19,10 @@ class _BookScreenState extends State<BookScreen> {
   late final TextEditingController _comment;
   late final LibraryController _library;
   final FocusNode _commentFocus = FocusNode();
+
+  /// Dernier commentaire écrit ou reçu : on n'enregistre que ce que Jules a réellement tapé depuis,
+  /// pour ne jamais renvoyer un texte périmé par-dessus un commentaire arrivé du cloud.
+  String _savedComment = '';
   bool _summaryOpen = false;
 
   @override
@@ -26,14 +30,25 @@ class _BookScreenState extends State<BookScreen> {
     super.initState();
     _library = context.read<LibraryController>();
     final b = _library.book(widget.bookId);
-    _comment = TextEditingController(text: b?.comment ?? '');
+    _savedComment = b?.comment ?? '';
+    _comment = TextEditingController(text: _savedComment);
     _commentFocus.addListener(() {
       if (!_commentFocus.hasFocus) _saveComment();
     });
+    _library.addListener(_onLibraryChanged);
+  }
+
+  /// Un commentaire changé ailleurs (synchro) remplace le texte affiché, sauf si une frappe n'est pas enregistrée.
+  void _onLibraryChanged() {
+    final latest = _library.book(widget.bookId)?.comment;
+    if (latest == null || latest == _savedComment || _comment.text != _savedComment) return;
+    _savedComment = latest;
+    _comment.text = latest;
   }
 
   @override
   void dispose() {
+    _library.removeListener(_onLibraryChanged);
     _saveComment();
     _comment.dispose();
     _commentFocus.dispose();
@@ -41,10 +56,10 @@ class _BookScreenState extends State<BookScreen> {
   }
 
   void _saveComment() {
-    final b = _library.book(widget.bookId);
-    if (b != null && b.comment != _comment.text) {
-      _library.edit(widget.bookId, 'comment', (b) => b.comment = _comment.text);
-    }
+    final text = _comment.text;
+    if (_library.book(widget.bookId) == null || text == _savedComment) return;
+    _savedComment = text;
+    _library.edit(widget.bookId, 'comment', (b) => b.comment = text);
   }
 
   void _setStatus(ReadStatus s) {

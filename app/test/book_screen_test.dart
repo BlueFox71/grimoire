@@ -128,4 +128,18 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(c.book('x')!.comment, 'En cours de frappe');
   });
+
+  testWidgets('a comment arriving from the cloud is shown and not rolled back on leaving', (tester) async {
+    final c = await openBook(tester);
+    final synced = c.library.copy();
+    synced.books['x']!
+      ..comment = 'Écrit sur le PC'
+      ..updatedAt['comment'] = DateTime.now().toUtc();
+    await c.applySynced(synced);
+    await tester.pump();
+    expect(find.text('Écrit sur le PC'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(c.book('x')!.comment, 'Écrit sur le PC');
+  });
 }

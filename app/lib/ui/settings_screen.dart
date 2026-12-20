@@ -55,9 +55,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final export = jsonDecode(text);
       if (export is! Map<String, dynamic>) throw const FormatException();
+      await controller.store.backup('avant-import');
+      // Copie, import et remplacement sans attente entre eux : une synchro arrivée pendant la sauvegarde
+      // est déjà dans controller.library et n'est pas écrasée.
       final lib = controller.library.copy();
       final report = applyExport(lib, export, DateTime.now().toUtc());
-      await controller.store.backup('avant-import');
       await controller.replace(lib);
       if (mounted) setState(() => _report = report);
     } on FormatException {

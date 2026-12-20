@@ -19,6 +19,16 @@ Widget app(LibraryController c, Future<String?> Function() pick) => MultiProvide
       child: MaterialApp(theme: grimoireLight(), home: SettingsScreen(showImport: true, pickFile: pick)),
     );
 
+/// Stockage dont la sauvegarde laisse passer une synchro pendant qu'elle écrit.
+class SlowBackupStore extends MemoryStore {
+  Future<void> Function()? during;
+  @override
+  Future<File> backup(String reason) async {
+    await during?.call();
+    return super.backup(reason);
+  }
+}
+
 void main() {
   final exportJson = File('test/fixtures/export_small.json').readAsStringSync();
 
@@ -66,5 +76,16 @@ void main() {
     final c = LibraryController(MemoryStore(), initial: Library());
     await tester.pumpWidget(app(c, () async => null));
     expect(find.text("Aucun import pour l'instant"), findsOneWidget);
+  });
+
+  testWidgets('a cloud merge arriving during the import backup is kept', (tester) async {
+    final store = SlowBackupStore();
+    final c = LibraryController(store, initial: Library());
+    store.during = () => c.applySynced(Library()..books['du-telephone'] = book('du-telephone'));
+    await tester.pumpWidget(app(c, () async => exportJson));
+    await tester.tap(find.text("Choisir le fichier d'export…"));
+    await tester.pumpAndSettle();
+    expect(c.library.books.containsKey('du-telephone'), isTrue);
+    expect(c.library.visible.length, 4);
   });
 }

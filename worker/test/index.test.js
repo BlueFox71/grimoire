@@ -15,6 +15,10 @@ function fakeBucket(initial = {}) {
       if (!o) return null;
       return { etag: o.etag, httpEtag: `"${o.etag}"`, async arrayBuffer() { return o.bytes.buffer.slice(0); } };
     },
+    async head(key) {
+      const o = objects.get(key);
+      return o ? { etag: o.etag, httpEtag: `"${o.etag}"` } : null;
+    },
     async put(key, value, opts = {}) {
       const cur = objects.get(key);
       const c = opts.onlyIf;
@@ -96,16 +100,29 @@ test("GET If-None-Match égal → 304", async () => {
   assert.equal((await worker.fetch(req("GET", { headers: { "If-None-Match": cur } }), env)).status, 304);
 });
 
-test("PUT écrit la sauvegarde du jour et ne garde que 30 jours", async () => {
+test("la sauvegarde du jour garde l'état d'avant le premier envoi du jour, et 30 jours seulement", async () => {
   const bucket = fakeBucket({
+    "library.json.gz": bytes("HIER"),
     [`backups/${daysAgo(31)}.json.gz`]: bytes("old"),
     [`backups/${daysAgo(29)}.json.gz`]: bytes("recent"),
   });
   const env = { APP_KEY: KEY, BUCKET: bucket };
-  assert.equal((await worker.fetch(req("PUT", { headers: { "If-None-Match": "*" }, body: bytes("NEW") }), env)).status, 200);
-  assert.deepEqual(bucket.objects.get(`backups/${today()}.json.gz`).bytes, bytes("NEW"));
+  let etag = (await worker.fetch(req("GET"), env)).headers.get("ETag");
+  const put1 = await worker.fetch(req("PUT", { headers: { "If-Match": etag }, body: bytes("MATIN") }), env);
+  assert.equal(put1.status, 200);
+  etag = (await put1.json()).etag;
+  assert.equal((await worker.fetch(req("PUT", { headers: { "If-Match": etag }, body: bytes("SOIR") }), env)).status, 200);
+  assert.deepEqual(bucket.objects.get(`backups/${today()}.json.gz`).bytes, bytes("HIER"));
   assert.ok(!bucket.objects.has(`backups/${daysAgo(31)}.json.gz`));
   assert.ok(bucket.objects.has(`backups/${daysAgo(29)}.json.gz`));
+});
+
+test("une sauvegarde qui échoue n'empêche pas l'envoi", async () => {
+  const bucket = fakeBucket({ "library.json.gz": bytes("X") });
+  bucket.list = async () => { throw new Error("panne"); };
+  const env = { APP_KEY: KEY, BUCKET: bucket };
+  const etag = (await worker.fetch(req("GET"), env)).headers.get("ETag");
+  assert.equal((await worker.fetch(req("PUT", { headers: { "If-Match": etag }, body: bytes("Y") }), env)).status, 200);
 });
 
 test("PUT de plus de 16 Mo → 413", async () => {

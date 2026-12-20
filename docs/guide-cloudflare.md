@@ -27,8 +27,9 @@ Après une modification du Worker : `npx wrangler deploy` (la clé et l'adresse 
 
 ## Sauvegardes et restauration
 
-À chaque envoi, le service garde une copie du jour dans `backups/AAAA-MM-JJ.json.gz` (30 jours). Pour revenir
-à la bibliothèque d'un jour donné :
+Au premier envoi de chaque jour, le service garde la bibliothèque telle qu'elle était **avant** ce premier
+changement (donc l'état du début de la journée) dans `backups/AAAA-MM-JJ.json.gz`, pendant 30 jours. Pour revenir
+à l'état du début d'un jour donné :
 
 ```
 npx wrangler r2 object get grimoire/backups/2026-12-20.json.gz --file sauvegarde.json.gz --remote
