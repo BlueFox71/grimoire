@@ -1,23 +1,181 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../core/file_sync.dart';
 import '../core/library_controller.dart';
+import '../core/merge.dart';
 import '../core/sync.dart';
 import 'theme.dart';
 
+/// Lecture et écriture du fichier de synchro (remplaçables dans les tests).
+class FileSyncIo {
+  /// Contenu du fichier choisi, ou null si annulé.
+  final Future<String?> Function() pick;
+
+  /// Enregistre (PC) ou partage (téléphone) le fichier ; false si annulé.
+  final Future<bool> Function(String fileName, String content) save;
+
+  const FileSyncIo({required this.pick, required this.save});
+
+  static final platform = FileSyncIo(pick: _pickPlatform, save: _savePlatform);
+}
+
+Future<String?> _pickPlatform() async {
+  // Sur le téléphone, un fichier reçu par messagerie n'a pas toujours le bon type : on accepte tout
+  // et on vérifie le contenu.
+  final f = await openFile(
+    acceptedTypeGroups: [
+      Platform.isWindows ? const XTypeGroup(label: 'Bibliothèque Grimoire', extensions: ['json']) : const XTypeGroup(),
+    ],
+  );
+  return f == null ? null : utf8.decode(await f.readAsBytes());
+}
+
+Future<bool> _savePlatform(String fileName, String content) async {
+  if (Platform.isWindows) {
+    final loc = await getSaveLocation(
+      suggestedName: fileName,
+      acceptedTypeGroups: const [XTypeGroup(label: 'Bibliothèque Grimoire', extensions: ['json'])],
+    );
+    if (loc == null) return false;
+    await File(loc.path).writeAsString(content, flush: true);
+    return true;
+  }
+  final file = File('${(await getTemporaryDirectory()).path}${Platform.pathSeparator}$fileName');
+  await file.writeAsString(content, flush: true);
+  final r = await SharePlus.instance.share(
+    ShareParams(files: [XFile(file.path, mimeType: 'application/json')], subject: 'Ma bibliothèque Grimoire'),
+  );
+  return r.status != ShareResultStatus.dismissed;
+}
+
 class SyncScreen extends StatelessWidget {
-  const SyncScreen({super.key});
+  final FileSyncIo? io;
+  const SyncScreen({super.key, this.io});
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Synchronisation')),
-        body: Platform.isWindows ? const _PcSync() : const _PhoneSync(),
+        body: Column(
+          children: [
+            Expanded(child: Platform.isWindows ? const _PcSync() : const _PhoneSync()),
+            _FileSync(io ?? FileSyncIo.platform),
+          ],
+        ),
       );
+}
+
+/// Synchro sans réseau commun : exporter d'un côté, importer de l'autre.
+class _FileSync extends StatefulWidget {
+  final FileSyncIo io;
+  const _FileSync(this.io);
+
+  @override
+  State<_FileSync> createState() => _FileSyncState();
+}
+
+class _FileSyncState extends State<_FileSync> {
+  bool _busy = false;
+  String? _message;
+
+  Future<void> _run(Future<String?> Function(LibraryController) action) async {
+    final controller = context.read<LibraryController>();
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      final m = await action(controller);
+      if (mounted) setState(() => _message = m);
+    } catch (_) {
+      if (mounted) setState(() => _message = "L'opération a échoué.");
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<String?> _export(LibraryController c) async {
+    await c.flush();
+    final now = DateTime.now();
+    final ok = await widget.io.save(libraryFileName(now), encodeLibraryFile(c.library, Platform.localHostname, now));
+    if (!ok) return null;
+    return Platform.isWindows
+        ? 'Fichier enregistré. Envoie-le au téléphone, puis importe-le dans Grimoire sur le téléphone.'
+        : 'Fichier envoyé. Sur le PC, importe-le dans Grimoire.';
+  }
+
+  Future<String?> _import(LibraryController c) async {
+    final text = await widget.io.pick();
+    if (text == null) return null;
+    await c.flush();
+    final MergeResult r;
+    try {
+      r = mergeLibraryFile(c.library, text);
+    } on FormatException catch (e) {
+      return e.message;
+    }
+    await c.store.backup('avant-import-fichier');
+    await c.replace(r.merged);
+    final n = r.changedOnA;
+    return n == 0
+        ? 'Fichier importé : rien de nouveau.'
+        : 'Fichier importé : $n livre${n > 1 ? 's' : ''} mis à jour ici.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gc = context.gc;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Divider(),
+            const SizedBox(height: 8),
+            Text('Sans réseau commun : par fichier', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Exporte ta bibliothèque sur un appareil, transmets le fichier (e-mail, Drive, câble…) '
+              "et importe-le sur l'autre. Fais-le dans les deux sens pour que chacun ait tout.",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: gc.muted, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _run(_export),
+                  icon: const Icon(Icons.upload_file),
+                  label: const Text('Exporter ma bibliothèque'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _run(_import),
+                  icon: const Icon(Icons.file_open_outlined),
+                  label: const Text('Importer un fichier'),
+                ),
+              ],
+            ),
+            if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+            if (_message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message!, textAlign: TextAlign.center)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 String _summary(int received, int sent) => '↓ $received reçus · ↑ $sent envoyés';
@@ -93,7 +251,7 @@ class _PcSyncState extends State<_PcSync> {
               if (_message != null) ...[const SizedBox(height: 16), Text(_message!, textAlign: TextAlign.center)],
             ] else ...[
               if (server.payload.hosts.isEmpty)
-                const Text('Aucun réseau Wi-Fi local trouvé sur ce PC.')
+                const Text('Aucun réseau local trouvé sur ce PC : utilise la synchro par fichier ci-dessous.', textAlign: TextAlign.center)
               else
                 Container(
                   color: Colors.white,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/filter.dart';
 import '../core/library_controller.dart';
@@ -19,6 +20,11 @@ const visibleChips = 5;
 
 String stars(int rating) => '★' * rating;
 
+String sortLabel(SortOrder s) => switch (s) {
+      SortOrder.title => 'A-Z',
+      SortOrder.added => "Date d'ajout",
+    };
+
 /// Accueil « mur de couvertures » : recherche, pastilles de filtre qui défilent,
 /// grille de couvertures et barre de navigation flottante.
 class HomeScreen extends StatefulWidget {
@@ -30,6 +36,29 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final FilterState _filter = FilterState();
+  static const _sortKey = 'sortOrder';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSort();
+  }
+
+  /// Le tri choisi est retenu sur l'appareil (non synchronisé).
+  Future<void> _loadSort() async {
+    try {
+      final name = (await SharedPreferences.getInstance()).getString(_sortKey);
+      final sort = SortOrder.values.where((s) => s.name == name).firstOrNull;
+      if (sort != null && mounted) setState(() => _filter.sort = sort);
+    } catch (_) {}
+  }
+
+  Future<void> _setSort(SortOrder sort) async {
+    setState(() => _filter.sort = sort);
+    try {
+      await (await SharedPreferences.getInstance()).setString(_sortKey, sort.name);
+    } catch (_) {}
+  }
 
   String get _title => switch (_filter.status) {
     StatusFilter.toRead => 'Ma pile',
@@ -145,9 +174,33 @@ class _HomeScreenState extends State<HomeScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
                   sliver: SliverToBoxAdapter(
-                    child: Text(
-                      books.length <= 1 ? '${books.length} livre' : '${books.length} livres',
-                      style: TextStyle(color: gc.muted, fontSize: 13, fontWeight: FontWeight.w600),
+                    child: Row(
+                      children: [
+                        Text(
+                          books.length <= 1 ? '${books.length} livre' : '${books.length} livres',
+                          style: TextStyle(color: gc.muted, fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        const Spacer(),
+                        PopupMenuButton<SortOrder>(
+                          tooltip: 'Trier',
+                          initialValue: _filter.sort,
+                          onSelected: _setSort,
+                          itemBuilder: (_) => [
+                            for (final s in SortOrder.values) PopupMenuItem(value: s, child: Text(sortLabel(s))),
+                          ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.swap_vert, size: 16, color: gc.muted),
+                              const SizedBox(width: 4),
+                              Text(
+                                sortLabel(_filter.sort),
+                                style: TextStyle(color: gc.muted, fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

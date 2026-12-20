@@ -9,6 +9,7 @@ import 'package:grimoire/ui/home_screen.dart';
 import 'package:grimoire/ui/pinned_tags.dart';
 import 'package:grimoire/ui/theme.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_helpers.dart';
 
@@ -43,6 +44,25 @@ void main() {
     expect(find.byKey(const Key('cover-grid')), findsOneWidget);
     expect(find.text('Fourth Wing'), findsWidgets);
     expect(find.text('Dracula'), findsNothing);
+  });
+
+  testWidgets('sort menu switches to date added and is remembered', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final sorted = [
+      book('x', title: 'Ancien')..addedAt = DateTime.utc(2020),
+      book('y', title: 'Récent')..addedAt = DateTime.utc(2026),
+    ];
+    await tester.pumpWidget(app(await controllerWith(sorted)));
+    await tester.pumpAndSettle();
+    double left(String t) => tester.getTopLeft(find.text(t).first).dx;
+    expect(find.text('A-Z'), findsOneWidget);
+    expect(left('Ancien'), lessThan(left('Récent')));
+    await tester.tap(find.text('A-Z'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Date d'ajout").last);
+    await tester.pumpAndSettle();
+    expect(left('Récent'), lessThan(left('Ancien')));
+    expect((await SharedPreferences.getInstance()).getString('sortOrder'), 'added');
   });
 
   testWidgets('floating navigation switches between pile, reading and read', (tester) async {

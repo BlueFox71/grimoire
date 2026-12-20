@@ -166,7 +166,7 @@ Future<SyncOutcome> syncWithPc(QrPayload p, Library local, String deviceName, {h
       // Du point de vue du téléphone : reçus = changés ici (sent côté PC).
       return SyncOutcome(merged, (j['sent'] as num).toInt(), (j['received'] as num).toInt());
     }
-    throw SyncException('PC introuvable sur le Wi-Fi. Vérifie que le téléphone et le PC sont sur le même réseau.');
+    throw SyncException('PC introuvable sur le Wi-Fi. Vérifie que le téléphone et le PC sont sur le même réseau, ou utilise la synchro par fichier.');
   } finally {
     if (client == null) c.close();
   }

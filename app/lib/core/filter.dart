@@ -3,12 +3,17 @@ import 'tags.dart';
 
 enum StatusFilter { toRead, reading, read, all }
 
+/// Ordre du mur : par titre, ou du dernier ajouté au plus ancien.
+enum SortOrder { title, added }
+
 class FilterState {
   String query;
   Set<String> tags;
   StatusFilter status;
+  SortOrder sort;
 
-  FilterState({this.query = '', Set<String>? tags, this.status = StatusFilter.toRead}) : tags = tags ?? {};
+  FilterState({this.query = '', Set<String>? tags, this.status = StatusFilter.toRead, this.sort = SortOrder.title})
+      : tags = tags ?? {};
 }
 
 bool _statusMatches(Book b, StatusFilter s) => switch (s) {
@@ -31,7 +36,14 @@ List<Book> filterBooks(Iterable<Book> books, FilterState f) {
     }
     return true;
   }).toList();
-  result.sort((x, y) => normalize(x.title).compareTo(normalize(y.title)));
+  int byTitle(Book x, Book y) => normalize(x.title).compareTo(normalize(y.title));
+  result.sort(switch (f.sort) {
+    SortOrder.title => byTitle,
+    SortOrder.added => (x, y) {
+        final c = y.addedAt.compareTo(x.addedAt);
+        return c != 0 ? c : byTitle(x, y);
+      },
+  });
   return result;
 }
 

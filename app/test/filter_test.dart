@@ -21,6 +21,14 @@ void main() {
     expect(filterBooks([b, c, a], FilterState()).map((x) => x.id), ['a', 'b']);
   });
 
+  test('filterBooks sorts by date added, newest first, then by title', () {
+    final old = book('o', title: 'Alpha')..addedAt = DateTime.utc(2024);
+    final recent = book('r', title: 'Omega')..addedAt = DateTime.utc(2026, 5);
+    final sameDay = book('s', title: 'Delta')..addedAt = DateTime.utc(2026, 5);
+    expect(filterBooks([old, recent, sameDay], FilterState(sort: SortOrder.added)).map((x) => x.id), ['s', 'r', 'o']);
+    expect(filterBooks([old, recent, sameDay], FilterState()).map((x) => x.id), ['o', 's', 'r']);
+  });
+
   test('filterBooks hides deleted books', () {
     final d = book('d', title: 'Delta')..deleted = true;
     expect(filterBooks([a, d], FilterState()).map((x) => x.id), ['a']);
