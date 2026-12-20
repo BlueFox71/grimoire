@@ -14,6 +14,9 @@ La version Windows est distribuée par le Grenier, qui affiche les notes des rel
 
 ## Publier une version
 
+Prérequis : `app/secrets.json` (clé et adresse du cloud, jamais commité ; voir `docs/guide-cloudflare.md`). Les
+scripts de fabrication refusent de fabriquer sans lui.
+
 1. Monter `version:` dans `app/pubspec.yaml`, réécrire `RELEASE_NOTES.md`, commiter sur `main` et pousser.
 2. Fabriquer l'APK : `scripts\build-android.ps1` (il doit être dans `dist\` : la release le joint pour le bouton
    « Obtenir l'application mobile » du Grenier).
