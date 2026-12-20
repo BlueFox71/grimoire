@@ -1,0 +1,9 @@
+name = "grimoire"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "grimoire"
+
+# La clé secrète APP_KEY se définit avec : npx wrangler secret put APP_KEY
