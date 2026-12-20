@@ -1,3 +1,4 @@
 .superpowers/
 dist/
 exports/
+app/secrets.json
