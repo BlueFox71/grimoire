@@ -164,4 +164,20 @@ void main() {
     expect(m.books['bn:1']!.userEditedAt['rating'], t3);
     expect(m.books['local:x']!.deleted, isTrue);
   });
+
+  test('a cover chosen on the phone for a local id re-keyed by the pc reaches the new book', () {
+    final pc = Library()
+      ..books['local:x'] = (book('local:x')
+        ..deleted = true
+        ..mergedInto = 'bn:1'
+        ..updatedAt['deleted'] = t2)
+      ..books['bn:1'] = (book('bn:1')..updatedAt['booknode'] = t2);
+    final phone = Library()
+      ..books['local:x'] = (book('local:x')
+        ..customCoverUrl = 'https://cloud/covers/c-000000000001.jpg'
+        ..updatedAt['cover'] = t3
+        ..userEditedAt['cover'] = t3);
+    final m = mergeLibraries(pc, phone).merged;
+    expect(m.books['bn:1']!.customCoverUrl, 'https://cloud/covers/c-000000000001.jpg');
+  });
 }

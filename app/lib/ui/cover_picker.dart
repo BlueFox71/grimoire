@@ -23,7 +23,12 @@ class CoverSource {
 
   factory CoverSource.platform(CloudApi? api) => CoverSource(
         pickImage: ({required camera}) async {
-          final f = await ImagePicker().pickImage(source: camera ? ImageSource.camera : ImageSource.gallery);
+          // Le téléphone réduit déjà la photo : moins de travail ensuite pour la ramener à 600 px.
+          final f = await ImagePicker().pickImage(
+            source: camera ? ImageSource.camera : ImageSource.gallery,
+            maxWidth: 1200,
+            maxHeight: 1800,
+          );
           return f?.readAsBytes();
         },
         upload: api?.uploadCover,
@@ -94,11 +99,13 @@ Future<CoverChoice?> chooseCover(BuildContext context, {required bool hasCustom,
 Future<CoverChoice?> _uploadPicked(BuildContext context, CoverSource source, List<int> bytes) async {
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
-  showDialog<void>(
+  // Ni un appui à côté ni le bouton retour ne ferment l'attente : sinon la fin de l'envoi fermerait l'écran dessous.
+  final progress = DialogRoute<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const Center(child: CircularProgressIndicator()),
+    builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
   );
+  navigator.push(progress);
   try {
     final jpeg = await compute(shrinkCover, bytes);
     if (jpeg == null) {
@@ -109,8 +116,11 @@ Future<CoverChoice?> _uploadPicked(BuildContext context, CoverSource source, Lis
   } on CloudUnavailable {
     messenger.showSnackBar(const SnackBar(content: Text('Il faut Internet pour ajouter une image. Réessaie une fois connecté.')));
     return null;
+  } catch (_) {
+    messenger.showSnackBar(const SnackBar(content: Text("Cette image n'a pas pu être utilisée.")));
+    return null;
   } finally {
-    navigator.pop();
+    if (progress.isActive) navigator.removeRoute(progress);
   }
 }
 

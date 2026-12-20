@@ -18,4 +18,10 @@ void main() {
   test('not an image gives null', () {
     expect(shrinkCover([1, 2, 3, 4]), isNull);
   });
+
+  test('transparent areas become white, not black', () {
+    final clear = img.Image(width: 10, height: 10, numChannels: 4);
+    final out = img.decodeJpg(shrinkCover(img.encodePng(clear))!)!;
+    expect(out.getPixel(5, 5).r, greaterThan(240));
+  });
 }

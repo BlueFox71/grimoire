@@ -39,6 +39,12 @@ class _BookFormScreenState extends State<BookFormScreen> {
   late final _summary = TextEditingController(text: widget.initial?.summary);
   late String? _cover = widget.initial?.customCoverUrl;
 
+  /// Tome : un nombre fini (« 2 », « 1,5 »), sinon rien.
+  static num? _parseVolume(String text) {
+    final v = num.tryParse(text.trim().replaceAll(',', '.'));
+    return v != null && v.isFinite ? v : null;
+  }
+
   static String _volumeText(num? v) => v == null ? '' : (v % 1 == 0 ? v.toInt().toString() : v.toString());
 
   @override
@@ -64,7 +70,7 @@ class _BookFormScreenState extends State<BookFormScreen> {
         title: t,
         authors: [for (final a in _author.text.split(',')) if (a.trim().isNotEmpty) a.trim()],
         series: opt(_series),
-        volume: num.tryParse(_volume.text.trim().replaceAll(',', '.')),
+        volume: _parseVolume(_volume.text),
         summary: opt(_summary),
         customCoverUrl: _cover,
       ),

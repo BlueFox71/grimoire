@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -150,6 +152,55 @@ void main() {
     expect(b.volume, 1.5);
     expect(b.userEditedAt['booknode'], isNotNull);
     expect(find.text('Titre corrigé'), findsWidgets);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a volume that is not a finite number is ignored, never stored', (tester) async {
+    final c = await openBook(tester, book('local:n', title: 'N')..volume = 3);
+    await tester.tap(find.byTooltip('Modifier'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('manual-volume')), 'Infinity');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(c.book('local:n')!.volume, isNull);
+    expect(() => jsonEncode(c.library.toJson()), returnsNormally);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('Modifier with only a new cover does not touch the other fields', (tester) async {
+    final c = await openBook(tester, book('local:m', title: 'M'));
+    await tester.tap(find.byTooltip('Modifier'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Couverture'));
+    await tester.pumpAndSettle();
+    await pasteLink(tester, 'https://exemple.fr/m.jpg');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(c.book('local:m')!.customCoverUrl, 'https://exemple.fr/m.jpg');
+    expect(c.book('local:m')!.updatedAt['booknode'], isNull);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the system back button does not close the upload progress', (tester) async {
+    final gate = Completer<String>();
+    final c = await openForm(tester, source(picked: png, upload: (_) => gate.future));
+    await tester.enterText(find.byKey(const Key('manual-title')), 'Patience');
+    await tester.tap(find.text('Couverture'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choisir une image'));
+    for (var i = 0; i < 40; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    gate.complete('https://cloud/covers/c-00000000000b.jpg');
+    await waitForImage(tester);
+    expect(find.text('Nouveau livre'), findsOneWidget);
+    await tester.tap(find.text('Créer la fiche'));
+    await tester.pumpAndSettle();
+    expect(c.library.visible.single.customCoverUrl, 'https://cloud/covers/c-00000000000b.jpg');
     await tester.pump(const Duration(seconds: 1));
   });
 }

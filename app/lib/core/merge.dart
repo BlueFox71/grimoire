@@ -56,7 +56,7 @@ Book _mergeBook(Book a, Book b) {
 /// des modifications d'un téléphone qui ne connaissait que l'ancien identifiant :
 /// on reporte les groupes plus récents vers le livre `bn:`.
 void _forwardRekeyed(Library merged) {
-  const forwarded = ['status', 'rating', 'comment', 'tags'];
+  const forwarded = ['status', 'rating', 'comment', 'tags', 'cover'];
   for (final src in merged.books.values) {
     final target = src.mergedInto == null ? null : merged.books[src.mergedInto];
     if (target == null) continue;

@@ -74,15 +74,24 @@ class _BookScreenState extends State<BookScreen> {
   Future<void> _editBook(Book b) async {
     final d = await Navigator.push<BookDraft>(context, MaterialPageRoute(builder: (_) => BookFormScreen(initial: b)));
     if (d == null || !mounted) return;
-    _library.edit(widget.bookId, 'booknode', (b) {
-      b
-        ..title = d.title
-        ..authors = [...d.authors]
-        ..series = d.series
-        ..volume = d.volume
-        ..summary = d.summary;
-    });
-    if (d.customCoverUrl != b.customCoverUrl) {
+    final current = _library.book(widget.bookId);
+    if (current == null) return;
+    final changed = current.title != d.title ||
+        current.authors.join('\n') != d.authors.join('\n') ||
+        current.series != d.series ||
+        current.volume != d.volume ||
+        current.summary != d.summary;
+    if (changed) {
+      _library.edit(widget.bookId, 'booknode', (b) {
+        b
+          ..title = d.title
+          ..authors = [...d.authors]
+          ..series = d.series
+          ..volume = d.volume
+          ..summary = d.summary;
+      });
+    }
+    if (d.customCoverUrl != current.customCoverUrl) {
       _library.edit(widget.bookId, 'cover', (b) => b.customCoverUrl = d.customCoverUrl);
     }
   }
