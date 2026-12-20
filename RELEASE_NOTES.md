@@ -1,4 +1,8 @@
-<!-- version: 1.1.0 -->
+<!-- version: 1.2.0 -->
 ### Nouveautés
-- Synchronise l'ordinateur et le téléphone sans réseau commun, par fichier. Dans l'écran de synchro, « Exporter ma bibliothèque » crée un fichier : enregistre-le sur l'ordinateur, ou envoie-le depuis le téléphone par e-mail, Drive, WhatsApp… Sur l'autre appareil, « Importer un fichier » ajoute ce qu'il contient, sans rien effacer. Fais-le dans les deux sens pour que chacun ait tout.
-- Trie tes livres de A à Z ou par date d'ajout, les plus récents en premier. Le choix se trouve à droite du nombre de livres et reste en mémoire.
+- Ta bibliothèque se synchronise toute seule entre l'ordinateur et le téléphone, par Internet. Ouvre Grimoire sur un appareil : tu y retrouves ce que tu as fait sur l'autre. Il n'y a plus rien à scanner ni à exporter.
+- Si tu as changé des choses sur les deux appareils, rien n'est perdu : chaque statut, note, commentaire et thème garde sa version la plus récente.
+- Sans réseau, Grimoire marche comme d'habitude et envoie tes changements dès que la connexion revient.
+
+### Retiré
+- La synchro par QR code et la synchro par fichier, remplacées par la synchro automatique.
